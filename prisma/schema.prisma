@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String @id @default(cuid())
+  email        String @unique
+  passwordHash String
+  name         String
+}
+
+// One row per weekday (0 = Sunday ... 6 = Saturday), admin-editable.
+model BusinessHours {
+  id        Int      @id @default(autoincrement())
+  dayOfWeek Int      @unique
+  isOpen    Boolean  @default(true)
+  openTime  String? // "08:00"
+  closeTime String? // "20:00"
+  updatedAt DateTime @updatedAt
+}
+
+model Customer {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  phone     String?
+  createdAt DateTime  @default(now())
+  bookings  Booking[]
+  orders    Order[]
+}
+
+model Stylist {
+  id       String    @id @default(cuid())
+  name     String
+  bio      String
+  imageUrl String
+  phone    String
+  email    String
+  isActive Boolean   @default(true)
+  services Service[]
+  bookings Booking[]
+}
+
+model Service {
+  id              String    @id @default(cuid())
+  name            String
+  description     String
+  durationMinutes Int
+  price           Float
+  category        String
+  imageUrl        String?
+  isFeatured      Boolean   @default(false)
+  stylists        Stylist[]
+  bookings        Booking[]
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  clientName      String
+  clientEmail     String
+  clientPhone     String
+  customer        Customer      @relation(fields: [customerId], references: [id])
+  customerId      String
+  stylist         Stylist       @relation(fields: [stylistId], references: [id])
+  stylistId       String
+  service         Service       @relation(fields: [serviceId], references: [id])
+  serviceId       String
+  appointmentDate DateTime
+  startTime       String
+  endTime         String
+  status          BookingStatus @default(PENDING)
+  declineReason   String?
+  notes           String?
+  groupId         String
+  paymentMethod   String?
+  paymentAmount   Float?
+  createdAt       DateTime      @default(now())
+}
+
+model Product {
+  id               String  @id @default(cuid())
+  name             String
+  slug             String  @unique
+  description      String
+  price            Float
+  stock            Int
+  category         String
+  imageUrl         String
+  ingredients      String
+  usageDirections  String  @default("")
+  isFeatured       Boolean @default(false)
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  customerName    String
+  customerEmail   String
+  customerPhone   String
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  customerId      String
+  shippingAddress String
+  itemsJson       String
+  totalAmount     Float
+  paymentAmount   Float?
+  status          OrderStatus @default(PENDING)
+  declineReason   String?
+  createdAt       DateTime    @default(now())
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  clientName    String
+  rating        Int
+  reviewText    String
+  clientImageUrl String?
+  isFeatured    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+}
+
+model ContactInquiry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  createdAt DateTime @default(now())
+}
+
+enum AnalyticsEventType {
+  PAGE_VIEW
+  BOOKING_START
+  BOOKING_COMPLETE
+  SHOP_VIEW
+  PRODUCT_PURCHASE
+}
+
+model AnalyticsEvent {
+  id        String             @id @default(cuid())
+  eventType AnalyticsEventType
+  path      String
+  referrer  String?
+  createdAt DateTime           @default(now())
+}
