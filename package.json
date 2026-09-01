@@ -2,11 +2,18 @@
   "name": "ignesta-store",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "prisma generate",
+    "db:seed": "prisma db seed",
+    "db:setup": "node scripts/prod-migrate.mjs",
+    "start:prod": "node scripts/prod-start.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -27,6 +34,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "tailwind-merge": "^3.6.0",
+    "tsx": "^4.23.12",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -37,7 +45,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
     "tailwindcss": "^4",
-    "tsx": "^4.23.12",
     "typescript": "^5"
   },
   "prisma": {

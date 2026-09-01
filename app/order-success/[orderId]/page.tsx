@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   title: "Order Confirmed — Ignesta Natural Hair Salon",
 };
 
+export const revalidate = 0;
+
 type LineItem = { productId: string; name: string; price: number; quantity: number };
 
 export default async function OrderSuccessPage({

@@ -1,0 +1,56 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# One Node web service running the Next.js app, with a persistent disk that
+# holds the SQLite database (prod.db) and admin-uploaded images (uploads/).
+#
+# A persistent disk requires the Starter plan or higher — Render's Free plan
+# has an ephemeral filesystem and cannot keep the database between deploys.
+#
+# After the first deploy, set the secret / environment values marked
+# "sync: false" below in the Render dashboard (Environment tab).
+
+services:
+  - type: web
+    name: ignesta-store
+    runtime: node
+    plan: starter
+    region: frankfurt # change to the region closest to your customers
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run build
+    preDeployCommand: npm run db:setup
+    startCommand: npm run start:prod
+    healthCheckPath: /
+    disk:
+      name: ignesta-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # SQLite database file, kept on the persistent disk.
+      - key: DATABASE_URL
+        value: file:/var/data/prod.db
+      # Where admin image uploads are stored (also on the persistent disk).
+      - key: UPLOADS_DIR
+        value: /var/data/uploads
+      # Auto-generated once and kept stable across deploys.
+      - key: JWT_SECRET
+        generateValue: true
+      # --- Set these in the Render dashboard after the first deploy ---
+      - key: SITE_URL
+        sync: false # e.g. https://ignesta.com
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: ADMIN_NOTIFICATION_EMAIL
+        sync: false
+      - key: INFOBIP_BASE_URL
+        sync: false
+      - key: INFOBIP_API_KEY
+        sync: false
+      - key: INFOBIP_SENDER_ID
+        sync: false

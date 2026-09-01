@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   description: "Chemical-free hair care products from Ignesta Natural Hair Salon.",
 };
 
+// Product list / stock changes from the admin dashboard must show immediately,
+// and this avoids needing a database connection during `next build`.
+export const revalidate = 0;
+
 export default async function ShopPage() {
   const products = await prisma.product.findMany({
     select: {

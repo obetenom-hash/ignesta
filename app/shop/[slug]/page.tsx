@@ -8,6 +8,8 @@ import { Navbar } from "@/app/components/Navbar";
 import { Footer } from "@/app/components/Footer";
 import { AddToBagForm } from "@/app/shop/[slug]/AddToBagForm";
 
+export const revalidate = 0;
+
 export async function generateMetadata({
   params,
 }: {
