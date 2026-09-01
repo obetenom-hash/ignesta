@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Admin {
@@ -12,6 +13,16 @@ model Admin {
   email        String @unique
   passwordHash String
   name         String
+}
+
+// Admin-uploaded images, stored in the database so they survive redeploys on
+// hosts with an ephemeral filesystem (Vercel). Served by /api/media/[id].
+model MediaAsset {
+  id        String   @id @default(cuid())
+  data      Bytes
+  mimeType  String
+  size      Int
+  createdAt DateTime @default(now())
 }
 
 // One row per weekday (0 = Sunday ... 6 = Saturday), admin-editable.

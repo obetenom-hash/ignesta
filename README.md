@@ -31,7 +31,6 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 ## Deploy
 
-This app uses a SQLite database and writes admin-uploaded images to the
-filesystem, so it needs a host with a **persistent disk**. See
-[DEPLOY.md](DEPLOY.md) for a step-by-step Render deployment guide
-(`render.yaml` is checked in).
+Hosted free on **Vercel** + **Neon Postgres**. Admin-uploaded images are stored
+in the database, so there is no filesystem dependency. See [DEPLOY.md](DEPLOY.md)
+for the step-by-step guide.

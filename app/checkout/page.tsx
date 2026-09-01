@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   title: "Checkout — Ignesta Natural Hair Salon",
 };
 
+// Renders <Footer>, which reads business hours from the database.
+export const revalidate = 0;
+
 export default function CheckoutPage() {
   return (
     <>

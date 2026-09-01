@@ -1,37 +1,26 @@
 import { NextResponse } from "next/server";
-import { readdir, stat, mkdir } from "fs/promises";
-import path from "path";
+import { prisma } from "@/lib/prisma";
+import manifest from "@/lib/media-manifest.json";
 
-const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
-const SOURCE_DIRS = ["uploads", "gallery", "media"];
-
+// Powers the admin "Choose Existing" image picker. Combines:
+//   - images uploaded through the admin (stored in the DB as MediaAsset)
+//   - static images committed under public/gallery and public/media
+//     (listed from lib/media-manifest.json, built by scripts/generate-media-manifest.mjs)
 export async function GET() {
-  const publicDir = path.join(process.cwd(), "public");
-  const images: { url: string; source: string; mtime: number }[] = [];
+  const uploads = await prisma.mediaAsset.findMany({
+    select: { id: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
 
-  for (const dir of SOURCE_DIRS) {
-    const fullDir = path.join(publicDir, dir);
-    if (dir === "uploads") {
-      await mkdir(fullDir, { recursive: true });
-    }
-    let entries: string[];
-    try {
-      entries = await readdir(fullDir);
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (!IMAGE_EXTENSIONS.has(path.extname(entry).toLowerCase())) continue;
-      const stats = await stat(path.join(fullDir, entry));
-      images.push({
-        url: `/${dir}/${entry}`,
-        source: dir,
-        mtime: stats.mtimeMs,
-      });
+  const images: { url: string; source: string }[] = [
+    ...uploads.map((a) => ({ url: `/api/media/${a.id}`, source: "uploads" })),
+  ];
+
+  for (const [dir, files] of Object.entries(manifest as Record<string, string[]>)) {
+    for (const file of files) {
+      images.push({ url: `/${dir}/${file}`, source: dir });
     }
   }
-
-  images.sort((a, b) => b.mtime - a.mtime);
 
   return NextResponse.json({ images });
 }

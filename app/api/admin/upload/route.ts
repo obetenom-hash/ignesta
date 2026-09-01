@@ -1,18 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
-import crypto from "crypto";
+import { prisma } from "@/lib/prisma";
 
-const ALLOWED_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
-const MAX_BYTES = 5 * 1024 * 1024;
+// Kept under Vercel's ~4.5 MB serverless response limit, since /api/media/[id]
+// streams the bytes back out of the database.
+const MAX_BYTES = 4 * 1024 * 1024;
 
+// Stores the image in the database (MediaAsset) and returns a URL served by
+// /api/media/[id]. No filesystem writes, so this works on hosts with an
+// ephemeral filesystem (Vercel).
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const file = formData.get("file");
@@ -21,8 +19,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No file provided." }, { status: 400 });
   }
 
-  const ext = ALLOWED_TYPES[file.type];
-  if (!ext) {
+  if (!ALLOWED_TYPES.has(file.type)) {
     return NextResponse.json(
       { error: "Unsupported file type. Use JPEG, PNG, WebP, or GIF." },
       { status: 400 }
@@ -31,17 +28,16 @@ export async function POST(request: NextRequest) {
 
   if (file.size > MAX_BYTES) {
     return NextResponse.json(
-      { error: "File is too large. Maximum size is 5MB." },
+      { error: "File is too large. Maximum size is 4MB." },
       { status: 400 }
     );
   }
 
-  const uploadsDir = path.join(process.cwd(), "public", "uploads");
-  await mkdir(uploadsDir, { recursive: true });
-
-  const filename = `${crypto.randomUUID()}.${ext}`;
   const bytes = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(uploadsDir, filename), bytes);
+  const asset = await prisma.mediaAsset.create({
+    data: { data: bytes, mimeType: file.type, size: bytes.length },
+    select: { id: true },
+  });
 
-  return NextResponse.json({ url: `/uploads/${filename}` });
+  return NextResponse.json({ url: `/api/media/${asset.id}` });
 }

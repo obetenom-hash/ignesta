@@ -1,107 +1,123 @@
-# Deploying Ignesta to Render
+# Deploying Ignesta (free: Vercel + Neon)
 
-The app runs as a single Node web service with a **persistent disk** that holds:
+The app runs on **Vercel** (free Hobby plan) with a **Neon** Postgres database
+(free tier). Admin-uploaded images are stored in the database, so there is no
+filesystem dependency and nothing to pay for at low volume.
 
-- the SQLite database — `/var/data/prod.db`
-- admin-uploaded images — `/var/data/uploads` (symlinked to `public/uploads`)
-
-A persistent disk requires Render's **Starter plan** ($7/mo) or higher. The Free
-plan has an ephemeral filesystem and will lose the database on every deploy.
-
-Everything is described in [`render.yaml`](render.yaml) (a Render Blueprint), so
-most of the setup is automatic.
+| Piece | Service | Free tier |
+| --- | --- | --- |
+| App hosting | Vercel (Hobby) | plenty for this site |
+| Database | Neon Postgres | 0.5 GB storage |
+| Image uploads | stored in Postgres, served by `/api/media/[id]` | counts toward the 0.5 GB |
 
 ---
 
-## 1. Push the latest code
+## 1. Create the Neon database
 
-```bash
-git add -A
-git commit -m "Add Render deployment config"
-git push origin main
-```
+1. Sign up at <https://neon.tech> → **New Project** (pick a region near your
+   customers, e.g. `AWS eu-central-1` for Nigeria/Europe).
+2. In the project, click **Connect**. In the connection dialog choose the
+   **Prisma** preset. It shows two strings — copy both:
+   - `DATABASE_URL` — the **pooled** URL (host contains `-pooler`)
+   - `DIRECT_URL` — the **unpooled** URL
+3. Keep them handy for step 3.
 
-## 2. Create the service from the Blueprint
+## 2. Import the project into Vercel
 
-1. Go to <https://dashboard.render.com> → **New** → **Blueprint**.
-2. Connect the GitHub repo `obetenom-hash/ignesta`.
-3. Render reads `render.yaml` and shows one service, `ignesta-store`, with a
-   1 GB disk. Approve it.
-4. It will start the first build. It will **fail or run with placeholder values**
-   until you add the environment variables in the next step — that's expected.
+1. Sign up at <https://vercel.com> with GitHub.
+2. **Add New… → Project** → import `obetenom-hash/ignesta`.
+3. Framework preset: **Next.js** (auto-detected). Leave build settings as-is —
+   [`vercel.json`](vercel.json) already sets the build command to
+   `npm run vercel-build`, which runs migrations + first-run seed + build.
+4. **Do not deploy yet** — add the environment variables first (next step), or
+   let the first deploy fail and add them after.
 
-## 3. Set environment variables
+## 3. Environment variables (Vercel → Project → Settings → Environment Variables)
 
-In the Render dashboard: **ignesta-store → Environment**. These are marked
-`sync: false` in the blueprint so they are not stored in git:
+Add each for **Production** (and Preview, if you want preview deploys to work):
 
 | Key | Value |
 | --- | --- |
-| `SITE_URL` | Your public URL, e.g. `https://ignesta.com` (no trailing slash). Used to build links inside notification emails. |
+| `DATABASE_URL` | Neon **pooled** connection string (from step 1) |
+| `DIRECT_URL` | Neon **unpooled** connection string (from step 1) |
+| `JWT_SECRET` | a long random string — `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `SITE_URL` | your Vercel URL, e.g. `https://ignesta.vercel.app` (update after adding a domain) |
 | `GMAIL_USER` | `ignestanaturalhairsalon@gmail.com` |
-| `GMAIL_APP_PASSWORD` | A **new** Gmail App Password (see step 5) |
-| `ADMIN_NOTIFICATION_EMAIL` | Where admin alerts are sent (can equal `GMAIL_USER`) |
-| `INFOBIP_BASE_URL` | e.g. `k95618.api.infobip.com` (host only). Leave blank to disable SMS. |
-| `INFOBIP_API_KEY` | A **new** Infobip API key (see step 5) |
-| `INFOBIP_SENDER_ID` | e.g. `ServiceSMS` |
+| `GMAIL_APP_PASSWORD` | a **fresh** Gmail App Password (see step 6) |
+| `ADMIN_NOTIFICATION_EMAIL` | `ignestanaturalhairsalon@gmail.com` |
+| `INFOBIP_BASE_URL` | `k95618.api.infobip.com` (or blank to disable SMS) |
+| `INFOBIP_API_KEY` | a **fresh** Infobip API key (see step 6) |
+| `INFOBIP_SENDER_ID` | `ServiceSMS` |
 
-Already handled automatically by the blueprint (do not set manually):
-`DATABASE_URL`, `UPLOADS_DIR`, `JWT_SECRET`, `NODE_ENV`, `NODE_VERSION`.
+Then **Deployments → Redeploy**.
 
-Click **Save** — Render redeploys.
+## 4. What the first deploy does automatically
 
-## 4. First deploy: what happens automatically
+`npm run vercel-build`:
 
-- **Build:** `npm ci` → `prisma generate` → `next build`
-- **Pre-deploy:** `prisma migrate deploy` creates the database and tables, then
-  the seed runs **once** (only because there is no admin account yet) to load the
-  service catalogue, stylists, products and the admin user.
-- **Start:** `public/uploads` is linked to the disk, then `next start`.
+1. `prisma migrate deploy` — creates all tables in Neon.
+2. `node scripts/db-bootstrap.mjs` — because there is no admin account yet, runs
+   the seed once (service catalogue, stylists, products, reviews, admin user).
+   On every later deploy this step sees an existing admin and **skips**, so
+   customer bookings/orders/messages are never wiped.
+3. `next build`.
 
-On later deploys the seed is skipped, so customer bookings, orders and messages
-are never wiped.
+## 5. Log in and secure the admin account
 
-## 5. Rotate the secrets (important)
+1. Open `https://<your-app>.vercel.app/admin/login`
+2. Sign in with the seeded credentials: `admin@ignesta.com` / `Ignesta@2026`
+3. **Change the password immediately** from the dashboard.
+4. Upload a product image somewhere in the dashboard to confirm image upload +
+   display works.
 
-The credentials currently in the local `.env` file are known to anyone who has
-seen the repo folder. Before going live, generate fresh ones and put the new
-values in Render (step 3), not in `.env`:
+## 6. Rotate the shared secrets
+
+The Gmail App Password and Infobip key that were in the local `.env` should be
+regenerated — anyone who has seen the project folder has them:
 
 - **Gmail App Password:** <https://myaccount.google.com/apppasswords> — delete the
-  old one, create a new one for "Ignesta Render".
-- **Infobip API key:** Infobip portal → Settings → API Keys — revoke the old key,
-  create a new one.
-- **`JWT_SECRET`:** already auto-generated fresh by Render; nothing to do.
-
-## 6. Log in and lock down the admin account
-
-1. Visit `https://<your-app>.onrender.com/admin/login`
-2. Log in with the seeded credentials: `admin@ignesta.com` / `Ignesta@2026`
-3. Change the password immediately from the dashboard.
+  old, create a new one, put it in Vercel (step 3).
+- **Infobip API key:** Infobip portal → Settings → API Keys — revoke old, create
+  new, put it in Vercel.
 
 ## 7. Custom domain
 
-**ignesta-store → Settings → Custom Domains** → add your domain and follow the
-DNS instructions. Then update `SITE_URL` to match and redeploy.
+Vercel → **Settings → Domains** → add your domain and set the DNS records it
+shows. Then update `SITE_URL` to the new domain and redeploy.
 
 ---
 
-## Backups
+## Local development
 
-The SQLite file lives on the Render disk. To download a copy:
+Local dev now needs Postgres too. Easiest: use the **same Neon project** (or
+create a Neon *branch* for dev).
 
-- Render dashboard → **ignesta-store → Shell**:
-  ```bash
-  cp /var/data/prod.db /var/data/backup-$(date +%F).db
-  ```
-- Or use Render's disk snapshot feature (Settings → Disks).
+```bash
+cp .env.example .env       # then paste your Neon URLs + secrets into .env
+npx prisma migrate deploy  # or: npx prisma migrate dev
+npx prisma db seed         # first time only
+npm run dev
+```
+
+## Notes & limits
+
+- **Neon free tier is 0.5 GB.** Static images under `public/gallery` and
+  `public/media` don't count (they ship with the code). Only admin uploads go
+  into the database — at ~1–3 MB each that's room for a few hundred photos. If
+  you outgrow it, move uploads to a blob store (Vercel Blob / Cloudinary).
+- **Upload size cap is 4 MB** (`app/api/admin/upload/route.ts`) to stay under
+  Vercel's serverless response limit.
+- **Neon auto-suspends** the database after ~5 min idle on the free plan; the
+  first request after that waits ~1 s while it wakes. Fine for a salon site.
+- `next` warns that `middleware` is deprecated in favour of `proxy` — cosmetic;
+  migrate later with `npx @next/codemod@canary middleware-to-proxy .`.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| Build fails on `tailwindcss` / `typescript` not found | Ensure the build command is `npm ci --include=dev && npm run build` (it is in `render.yaml`). |
-| Pages 500 with "JWT_SECRET is not configured" | `JWT_SECRET` env var missing — it should come from the blueprint's `generateValue`. |
-| Uploaded images disappear after a deploy | The disk isn't mounted / plan is Free. Confirm the service is on Starter and the disk shows as attached. |
-| Emails not sending | `GMAIL_APP_PASSWORD` must be an App Password, not the account password, and 2FA must be on for the Gmail account. |
-| `next` warns about `middleware` being deprecated | Cosmetic for now; migrate with `npx @next/codemod@canary middleware-to-proxy .` later. |
+| Build fails: `URL must start with the protocol postgresql://` | `DATABASE_URL` / `DIRECT_URL` not set in Vercel, or still pointing at SQLite. |
+| Build fails in `prisma migrate deploy` with a TLS/timeout error | Use the exact strings from Neon's **Prisma** connect preset; the pooled one must keep `?sslmode=require&pgbouncer=true`. |
+| Images upload but show broken | Check `/api/media/<id>` returns the image directly (open it in a new tab). |
+| `JWT_SECRET is not configured` on admin pages | Add `JWT_SECRET` env var and redeploy. |
+| Emails not sending | `GMAIL_APP_PASSWORD` must be an App Password (2FA on the Gmail account required), not the login password. |

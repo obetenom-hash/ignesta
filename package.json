@@ -7,13 +7,13 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/generate-media-manifest.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:seed": "prisma db seed",
-    "db:setup": "node scripts/prod-migrate.mjs",
-    "start:prod": "node scripts/prod-start.mjs"
+    "vercel-build": "prisma migrate deploy && node scripts/db-bootstrap.mjs && npm run build"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
