@@ -880,6 +880,27 @@ async function main() {
     },
   });
 
+  // Business hours: one row per weekday (0 = Sunday ... 6 = Saturday). The admin
+  // dashboard edits these in place, so they must exist before first use — the
+  // public footer and booking slot logic assume all 7 rows are present.
+  // 0 = Sunday, 1 = Monday (closed), 2-6 = Tue-Sat.
+  const BUSINESS_HOURS = [
+    { dayOfWeek: 0, isOpen: true, openTime: "12:00", closeTime: "18:00" },
+    { dayOfWeek: 1, isOpen: false, openTime: null, closeTime: null },
+    { dayOfWeek: 2, isOpen: true, openTime: "08:30", closeTime: "18:00" },
+    { dayOfWeek: 3, isOpen: true, openTime: "08:30", closeTime: "18:00" },
+    { dayOfWeek: 4, isOpen: true, openTime: "08:30", closeTime: "18:00" },
+    { dayOfWeek: 5, isOpen: true, openTime: "08:30", closeTime: "18:00" },
+    { dayOfWeek: 6, isOpen: true, openTime: "08:30", closeTime: "18:00" },
+  ];
+  for (const row of BUSINESS_HOURS) {
+    await prisma.businessHours.upsert({
+      where: { dayOfWeek: row.dayOfWeek },
+      update: {},
+      create: row,
+    });
+  }
+
   await prisma.service.createMany({ data: SERVICES });
   const allServices = await prisma.service.findMany();
   // Every service's category is covered by exactly one stylist below so no
